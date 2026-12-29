@@ -100,11 +100,14 @@ function parse(pages,C){
  const variant=first.includes('cuaderno')&&first.includes('test')?'cuaderno':
    pages.slice(0,5).some(p=>norm(text(p)).includes('cuestionario de preguntas'))?'clasico':null;
  if(!variant)return null;
- const start=pages.findIndex(p=>norm(text(p)).includes(variant==='cuaderno'?'preguntas sin resolver':'cuestionario de preguntas'));
+ const start=pages.findIndex((p,i)=>i>0&&lines(p).some(x=>variant==='cuaderno'?/^(?:01\s*[·-]\s*)?preguntas sin resolver$/i.test(x):/^cuestionario de preguntas(?:\s|$)/i.test(x)));
  const boundary=pages.findIndex((p,i)=>i>start&&norm(text(p)).includes(variant==='cuaderno'?'el test en cifras':'hoja de respuestas correctas'));
  const keyPage=pages.findIndex((p,i)=>i>(variant==='cuaderno'?boundary:start)&&norm(text(p)).includes(variant==='cuaderno'?'solucionario':'soluciones detalladas y feedback'));
  const head=first.match(/\b(\d{1,3})\s+preguntas\s+(?:analizadas|\b)/);
- const count=head?Number(head[1]):Number((norm(text(pages[start])).match(/total\s*:\s*(\d{1,3})\s+preguntas/)||[])[1]);
+ const range=norm(text(pages[start])).match(/preguntas\s+1\s+a\s+(\d{1,3})/);
+ const total=norm(text(pages[start])).match(/total\s*:\s*(\d{1,3})\s+preguntas/);
+ const front=first.match(/\b(\d{1,3})\s+preguntas\b/);
+ const count=Number(range?.[1]||total?.[1]||head?.[1]||front?.[1]);
  if(start<0||boundary<=start||keyPage<0||!Number.isInteger(count)||count<1||count>500)
   return {status:'error',confidence:'none',error:'El formato ALPE está incompleto o no indica un número de preguntas fiable.',questions:[],solutions:{},flags:[],marker:{source:'alpe-'+variant}};
  const raw=parseQuestions(pages,start,boundary,variant);
