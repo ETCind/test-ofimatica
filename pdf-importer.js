@@ -196,7 +196,7 @@ function regionContainsVisual(spot,regions,pageWidth){
 async function enrichWithImages(file,pages,analysis,pageOffset=0){
  const questions=analysis.questions||[];
  if(!questions.length)return analysis;
- const alpe=String(analysis.marker?.source||'').startsWith('alpe-');
+ const structured=String(analysis.marker?.source||'').startsWith('structured-');
  // El catálogo 2024 usa imágenes editoriales decorativas en cada página: no
  // atribuirlas a preguntas que solo describen herramientas.
  if(analysis.marker?.source==='estado-2024-catalogo'&&!questions.some(imageQuestion))return analysis;
@@ -207,24 +207,24 @@ async function enrichWithImages(file,pages,analysis,pageOffset=0){
  try{
   const rasterAreas=new Map(),spots=new Map();
   for(const q of questions){
-   if(alpe&&!q.requiresImage)continue;
-   const sourceNumber=alpe&&q.imageFromQuestion?Number(q.imageFromQuestion):q.n;
+   if(structured&&!q.requiresImage)continue;
+   const sourceNumber=structured&&q.imageFromQuestion?Number(q.imageFromQuestion):q.n;
    const spot=analysis.marker?.source==='estado-2024-catalogo'?null:findOriginalQuestion(pages,sourceNumber);
    if(spot)spots.set(q.n,spot);
   }
   // Examinar la posición de imágenes rasterizadas, no solo su presencia en una
   // página. Un logo o una imagen de otra pregunta NO debe añadir una quinta
   // opción visual ni bloquear preguntas que son solamente de texto.
-  for(const spot of (alpe?[]:spots.values()))if(!rasterAreas.has(spot.pageIndex)){
+  for(const spot of (structured?[]:spots.values()))if(!rasterAreas.has(spot.pageIndex)){
    rasterAreas.set(spot.pageIndex,await pageImageRegions(pdf,spot.pageIndex+pageOffset));
   }
   const screenshots=new Map();
   for(const q of questions){
    const spot=spots.get(q.n);
-   const graphics=!alpe&&spot&&regionContainsVisual(spot,rasterAreas.get(spot.pageIndex)||[],pages[spot.pageIndex].width);
-   // En los cuadernos ALPE hay cientos de gráficos DECORATIVOS; solo capturamos
+   const graphics=!structured&&spot&&regionContainsVisual(spot,rasterAreas.get(spot.pageIndex)||[],pages[spot.pageIndex].width);
+   // En los cuadernos formato de cuestionario hay cientos de gráficos DECORATIVOS; solo capturamos
    // los que la pregunta necesita, incluidas referencias a imágenes de otra pregunta.
-   const needsVisual=alpe?Boolean(q.requiresImage):imageQuestion(q)||Boolean(graphics);
+   const needsVisual=structured?Boolean(q.requiresImage):imageQuestion(q)||Boolean(graphics);
    if(!needsVisual)continue;
    q.requiresImage=true;
    if(!spot){flags.push({n:q.n,why:['no se localizó el enunciado original para conservar su imagen']});continue;}
