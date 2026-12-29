@@ -16,6 +16,27 @@
   add('Sin falsos positivos visuales', !TestParserCore.requiresVisual('¿Cómo obtener una captura de pantalla?')&&!TestParserCore.requiresVisual('¿Qué significa la vista Esquema de Word?'));
   add('La biblioteca rechaza ilustraciones ausentes', TestSyncCore.questionErrors({n:1,question:'¿Qué representa este icono?',options:{A:'Uno',B:'Dos',C:'Tres',D:'Cuatro'},correct:'A',requiresImage:true}).some(x=>x.includes('imagen imprescindible')));
   add('Parser material de estudio: Pregunta N + feedback detallado',sampleParsed.status==='verified'&&sampleParsed.questions.length===2&&sampleParsed.questions.map(q=>q.correct).join('')==='BA'&&sampleParsed.questions.every(q=>q.explanation),'2/2 preguntas · claves BA · explicaciones conservadas');
+  // Regresión formatos de ALPE: los PDF reales no forman parte del repositorio.
+  const alpePage=(texts,no)=>mkPage(texts,no);
+  const aPages=[
+   alpePage(['ALPE FORMACIÓN','CUADERNO DE TEST Y CORRECCIÓN','2 preguntas analizadas'],1),
+   alpePage(['Preguntas sin resolver','CUESTIONARIO · PREGUNTAS 1 A 2','1. ¿Pregunta de prueba 1?','a) Uno','b) Dos','c) Tres','d) Cuatro','2. ¿Pregunta de prueba 2?','a) Rojo','b) Azul','c) Verde','d) Blanco'],2),
+   alpePage(['El test en cifras'],3),
+   alpePage(['Solucionario','1','B','2','C','TRES DISTINCIONES'],4)
+  ];
+  const bPages=[
+   alpePage(['ALPE FORMACIÓN','Test de ejemplo','2 Preguntas'],1),
+   alpePage(['Instrucciones'],2),
+   alpePage(['Cuestionario de Preguntas','Total: 2 preguntas','Pregunta 1 basicos Seguridad','¿Pregunta de prueba 1?','a) Uno','b) Dos','c) Tres','d) Cuatro','Pregunta 2 basicos Word365','Estando en la situación de la imagen, ¿qué ocurre?','Ver imagen en Pregunta 1','a) A','b) B','c) C','d) D'],3),
+   alpePage(['Hoja de Respuestas Correctas'],4),
+   alpePage(['Soluciones Detalladas y Feedback','Pregunta 1','Explicación General:','Un ejemplo básico.','a) Uno','b) Dos (Correcta)','Pregunta 2','Explicación General:','Segundo ejemplo.','a) A','b) B','c) C (Correcta)'],5)
+  ];
+  const ar=window.AlpeParser?.parse(aPages,TestParserCore);
+  const br=window.AlpeParser?.parse(bPages,TestParserCore);
+  add('ALPE cuaderno: claves independientes de las fichas',ar?.status==='verified'&&ar.questions.length===2&&ar.questions.map(q=>q.correct).join('')==='BC');
+  add('ALPE clásico: fichas y referencias visuales',br?.status==='verified'&&br.questions.length===2&&br.questions[1].imageFromQuestion===1&&br.questions[1].requiresImage===true);
+  const broken=window.AlpeParser?.parse(bPages.slice(0,4).concat([alpePage(['Soluciones Detalladas y Feedback','Pregunta 1','b) Dos (Correcta)'],5)]),TestParserCore);
+  add('Bloquea test ALPE sin todas sus claves',broken?.status!=='verified'&&broken?.flags?.length>0);
   const sampleTests=[{id:'autotest-1',title:'Autotest',topic:'Autotest',questions:[{n:1,question:'Pregunta de prueba',options:{A:'Uno',B:'Dos',C:'Tres',D:'Cuatro'},correct:'A'}]}],sampleHistory=[{testId:'autotest-1',score:100,correct:1,total:1,date:new Date().toISOString()}];const master=await TestSyncCore.makeMaster({tests:sampleTests,history:sampleHistory,libraryId:'autotest-library',revision:7,originDevice:'autotest-device',appBuild:'ofimatica-v5-graficos-20261109'});const mv=await TestSyncCore.validateMaster(master);add('Biblioteca maestra iCloud',mv.ok&&mv.checksumValid&&mv.stats.tests===1&&mv.stats.results===1,'Checksum '+(mv.checksumValid?'OK':'FALLO'));
   const corrupt=JSON.parse(JSON.stringify(master));corrupt.payload.tests[0].title+=' alterado';const cv=await TestSyncCore.validateMaster(corrupt);add('Detecta biblioteca alterada',!cv.ok&&cv.errors.some(x=>x.includes('integridad')));
   const html=TestReportCore.buildPrintHTML({test:sampleTests[0],details:[{q:sampleTests[0].questions[0],answer:'A',ok:true}],correct:1,wrong:0,blank:0,total:1,answered:1,percentTotal:100,date:new Date()},'full');add('Motor de informes',html.includes('Pregunta de prueba')&&html.includes('Correcta'));
