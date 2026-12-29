@@ -196,6 +196,7 @@ function regionContainsVisual(spot,regions,pageWidth){
 async function enrichWithImages(file,pages,analysis,pageOffset=0){
  const questions=analysis.questions||[];
  if(!questions.length)return analysis;
+ const alpe=String(analysis.marker?.source||'').startsWith('alpe-');
  // El catálogo 2024 usa imágenes editoriales decorativas en cada página: no
  // atribuirlas a preguntas que solo describen herramientas.
  if(analysis.marker?.source==='estado-2024-catalogo'&&!questions.some(imageQuestion))return analysis;
@@ -205,21 +206,34 @@ async function enrichWithImages(file,pages,analysis,pageOffset=0){
  const flags=(analysis.flags||[]).filter(f=>!f.why?.every(x=>x.includes('imagen gráfica asociada')));
  try{
   const rasterAreas=new Map(),spots=new Map();
-  for(const q of questions){const spot=analysis.marker?.source==='estado-2024-catalogo'?null:findOriginalQuestion(pages,q.n);if(spot)spots.set(q.n,spot);}
+  for(const q of questions){
+   if(alpe&&!q.requiresImage)continue;
+   const sourceNumber=alpe&&q.imageFromQuestion?Number(q.imageFromQuestion):q.n;
+   const spot=analysis.marker?.source==='estado-2024-catalogo'?null:findOriginalQuestion(pages,sourceNumber);
+   if(spot)spots.set(q.n,spot);
+  }
   // Examinar la posición de imágenes rasterizadas, no solo su presencia en una
   // página. Un logo o una imagen de otra pregunta NO debe añadir una quinta
   // opción visual ni bloquear preguntas que son solamente de texto.
-  for(const spot of spots.values())if(!rasterAreas.has(spot.pageIndex)){
+  for(const spot of (alpe?[]:spots.values()))if(!rasterAreas.has(spot.pageIndex)){
    rasterAreas.set(spot.pageIndex,await pageImageRegions(pdf,spot.pageIndex+pageOffset));
   }
+  const screenshots=new Map();
   for(const q of questions){
    const spot=spots.get(q.n);
-   const graphics=spot&&regionContainsVisual(spot,rasterAreas.get(spot.pageIndex)||[],pages[spot.pageIndex].width);
-   const needsVisual=imageQuestion(q)||Boolean(graphics);
+   const graphics=!alpe&&spot&&regionContainsVisual(spot,rasterAreas.get(spot.pageIndex)||[],pages[spot.pageIndex].width);
+   // En los cuadernos ALPE hay cientos de gráficos DECORATIVOS; solo capturamos
+   // los que la pregunta necesita, incluidas referencias a imágenes de otra pregunta.
+   const needsVisual=alpe?Boolean(q.requiresImage):imageQuestion(q)||Boolean(graphics);
    if(!needsVisual)continue;
    q.requiresImage=true;
    if(!spot){flags.push({n:q.n,why:['no se localizó el enunciado original para conservar su imagen']});continue;}
-   try{q.imageDataUri=await clipQuestionImage(pdf,{...spot,pageIndex:spot.pageIndex+pageOffset});q.imageCaption='Fragmento original de la pregunta, incluyendo elementos visuales';}
+   try{
+    const key=[spot.pageIndex,spot.y,spot.endY].join(':');
+    if(!screenshots.has(key))screenshots.set(key,await clipQuestionImage(pdf,{...spot,pageIndex:spot.pageIndex+pageOffset}));
+    q.imageDataUri=screenshots.get(key);
+    q.imageCaption='Captura de la pregunta original, conservada para responder';
+   }
    catch(e){flags.push({n:q.n,why:['no se pudo recuperar la imagen: '+(e.message||e)]});}
   }
  }finally{await releasePdf(task,pdf);}
