@@ -683,8 +683,8 @@ function parseState2024Explanations(pages){
  flush();return result;
 }
 function analyzeCore(pages){
-  // Antes de la lectura genérica, reconoce cuadernos ALPE con varias secciones.
-  const alpe=window.AlpeParser?.parse?.(pages,{questionProblems});if(alpe)return alpe;
+  // Antes de la lectura genérica, reconoce cuestionarios con secciones independientes.
+  const structured=window.StructuredTestParser?.parse?.(pages,{questionProblems});if(structured)return structured;
   const extended=parseExtendedStudy(pages);
   const estado=parseState2024(pages);if(estado)return estado;if(extended)return extended;
   const inline=parseInlineStudyPdf(pages);if(inline)return inline;
